@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <title>Body Trace 02 · Rastreamento corporal</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d1b;--panel:#111a2d;--line:#263650;--text:#e8f2ff;--muted:#a9bbd3;--cyan:#59edff;--violet:#bf80ff;--green:#61e7a2;--red:#ff7488}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 8% 0%,#142741 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+    button,select,input{font:inherit}
+    button,select,input[type=number]{border:1px solid var(--line);border-radius:9px;background:#142139;color:var(--text);padding:10px 13px}
+    button{cursor:pointer;font-weight:600}
+    button:hover,select:hover{border-color:var(--cyan)}
+    button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    button:disabled{opacity:.5;cursor:wait}
+    .primary{background:var(--cyan);border-color:var(--cyan);color:#071421}
+    .shell{max-width:1440px;margin:auto;padding:clamp(14px,3vw,40px)}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+    .eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.22em;font-weight:750;text-transform:uppercase}
+    h1{font-size:clamp(27px,4vw,48px);line-height:1.1;margin:5px 0 3px;letter-spacing:-.045em}
+    p{margin:0;color:var(--muted)}
+    .tag{border:1px solid var(--line);border-radius:100px;padding:7px 13px;color:var(--muted);font-size:12px}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:18px;align-items:start}
+    .panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+    .stage{position:relative;aspect-ratio:16/10;min-height:270px;max-height:70vh;background:radial-gradient(ellipse at center,#142743,#070d1b 70%);overflow:hidden}
+    .stage:fullscreen{max-height:none;width:100vw;height:100vh;aspect-ratio:auto}
+    .stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+    .stage video{display:none}
+    .stage::after{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(transparent 0px,transparent 4px,#0002 5px);opacity:.32}
+    .stage-label{position:absolute;left:14px;top:14px;background:#081323da;border:1px solid #314661;padding:5px 10px;border-radius:20px;font-size:11px;letter-spacing:.1em;color:var(--cyan);z-index:1;pointer-events:none}
+    .placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:30px;pointer-events:none;z-index:1}
+    .placeholder[hidden]{display:none}
+    .placeholder svg{margin:0 auto 12px;color:var(--cyan);opacity:.85}
+    .placeholder strong{font-size:19px}
+    .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:14px;border-top:1px solid var(--line)}
+    .toolbar .spacer{flex:1}
+    .side{padding:18px;display:grid;gap:17px}
+    h2{font-size:16px;margin:0 0 8px}
+    .group{display:grid;gap:8px}
+    .group label,.legend{font-size:12px;font-weight:650;color:var(--muted)}
+    .modes{display:grid;gap:7px}
+    .modes button{text-align:left;padding:9px 12px}
+    .modes button[aria-pressed=true]{border-color:var(--cyan);background:#153145;color:var(--cyan)}
+    .check{display:flex;align-items:center;gap:8px;color:var(--text)!important;font-size:14px!important;font-weight:500!important}
+    input[type=checkbox]{accent-color:var(--cyan);width:17px;height:17px}
+    .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+    .metric{padding:13px 15px}
+    .metric span{display:block;color:var(--muted);font-size:12px}
+    .metric strong{font-size:clamp(17px,2vw,25px);font-variant-numeric:tabular-nums}
+    .status{display:flex;gap:9px;align-items:center;margin-top:14px;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+    .dot{width:11px;height:11px;border-radius:50%;flex:none;background:#8192aa}
+    .status[data-tone=ok] .dot{background:var(--green);box-shadow:0 0 10px #61e7a277}
+    .status[data-tone=warn] .dot{background:#ffd06a}
+    .status[data-tone=error] .dot{background:var(--red)}
+    .status[data-tone=error]{border-color:#763346}
+    .help{margin-top:18px;padding:16px 18px}
+    .help p{font-size:14px}
+    .help details{margin-top:10px}
+    summary{cursor:pointer;color:var(--cyan)}
+    @media(max-width:850px){.layout{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:480px){.side{grid-template-columns:1fr}.metrics{gap:6px}.metric{padding:10px}.stage{aspect-ratio:4/5}.toolbar .spacer{display:none}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div><div class="eyebrow">Visão computacional · 02</div><h1>Body Trace</h1><p>Rastreamento corporal e esqueleto em tempo real</p></div>
+      <span class="tag">Processamento local</span>
+    </header>
+    <div class="layout">
+      <section aria-label="Visualização da câmera">
+        <div class="panel">
+          <div class="stage" id="stage">
+            <canvas id="output" aria-label="Imagem da câmera com sobreposição corporal"></canvas>
+            <video id="camera" autoplay muted playsinline></video>
+            <div class="stage-label" id="viewLabel">PONTOS</div>
+            <div class="placeholder" id="placeholder">
+              <svg width="64" height="82" viewBox="0 0 64 82" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="32" cy="12" r="8"/><path d="M32 20v27M13 28l19-5 19 5M13 28 5 46m46-18 8 18M32 47 19 65l-3 13m16-31 13 18 3 13"/>
+                <g fill="#080d1b"><circle cx="13" cy="28" r="3"/><circle cx="51" cy="28" r="3"/><circle cx="32" cy="47" r="3"/><circle cx="19" cy="65" r="3"/><circle cx="45" cy="65" r="3"/></g>
+              </svg>
+              <strong>Câmera desativada</strong><p>Ative a câmera para iniciar.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button class="primary" id="start">Ativar câmera</button>
+            <span class="spacer"></span>
+            <button id="fullscreen">Tela cheia</button>
+          </div>
+        </div>
+        <div class="status" id="status" data-tone="off"><span class="dot"></span><span id="statusText" role="status" aria-live="polite">Aguardando câmera</span></div>
+        <div class="metrics">
+          <div class="panel metric"><span>Presença</span><strong id="presence">—</strong></div>
+          <div class="panel metric"><span>Pontos visíveis</span><strong id="pointsCount">—</strong></div>
+          <div class="panel metric"><span>Inferências/s</span><strong id="rate">—</strong></div>
+        </div>
+      </section>
+      <aside class="panel side" aria-label="Configurações">
+        <div class="group">
+          <h2>Visualização</h2>
+          <div class="modes" role="group" aria-label="Modo de visualização">
+            <button data-mode="points" aria-pressed="true">Pontos corporais</button>
+            <button data-mode="skeleton" aria-pressed="false">Esqueleto</button>
+            <button data-mode="both" aria-pressed="false">Pontos + esqueleto</button>
+          </div>
+          <label class="check"><input type="checkbox" id="background" checked> Mostrar vídeo</label>
+          <label class="check"><input type="checkbox" id="mirror" checked> Espelhar câmera</label>
+          <label class="check"><input type="checkbox" id="labels"> Nomes dos pontos</label>
+        </div>
+        <div class="group">
+          <h2>Câmera e modelo</h2>
+          <label for="device">Dispositivo</label>
+          <select id="device"><option value="">Padrão</option></select>
+          <label for="model">Precisão</label>
+          <select id="model"><option value="lite">Leve</option><option value="full">Completo</option></select>
+          <p>Alterar câmera ou modelo reinicia o rastreamento.</p>
+        </div>
+        <div class="group">
+          <h2>Alerta de ausência</h2>
+          <label for="delay">Tolerância em segundos</label>
+          <input type="number" id="delay" min="1" max="3600" value="5">
+          <label class="check"><input type="checkbox" id="sound"> Alerta sonoro</label>
+        </div>
+      </aside>
+    </div>
+    <section class="panel help">
+      <h2>Posicionamento</h2>
+      <p>Afaste-se até enquadrar cabeça e pés. Use iluminação uniforme e deixe braços e pernas visíveis. O sistema acompanha uma pessoa por vez.</p>
+      <details><summary>Sobre a detecção</summary><p>Os 33 pontos estimam posições do corpo. O esqueleto é uma representação gráfica baseada nessas estimativas e pode se deslocar quando partes ficam ocultas. O alerta indica ausência de uma pose detectada e pode ocorrer se a pessoa estiver fora do enquadramento ou pouco visível.</p></details>
+    </section>
+  </main>
+  <script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const video = $('camera'), canvas = $('output'), ctx = canvas.getContext('2d');
+  const stage = $('stage'), startButton = $('start');
+  const VERSION = '0.10.21';
+  const BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + VERSION;
+  const MODEL_BASE = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/';
+  const NAMES = ['Nariz','Olho E interno','Olho E','Olho E externo','Olho D interno','Olho D','Olho D externo','Orelha E','Orelha D','Boca E','Boca D','Ombro E','Ombro D','Cotovelo E','Cotovelo D','Punho E','Punho D','Mindinho E','Mindinho D','Indicador E','Indicador D','Polegar E','Polegar D','Quadril E','Quadril D','Joelho E','Joelho D','Tornozelo E','Tornozelo D','Calcanhar E','Calcanhar D','Ponta do pé E','Ponta do pé D'];
+  const LIMBS = [[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]];
+  const DETAIL = [[15,17],[15,19],[15,21],[17,19],[16,18],[16,20],[16,22],[18,20],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+  const CYAN = '#59edff', GOLD = '#ffd36b';
+  let mode = 'points', state = 'off', generation = 0, stream = null, landmarker = null, raf = 0;
+  let pose = null, previousPose = null, lastVideoTime = -1, lastFrameAt = 0, lastInferAt = 0;
+  let absentSince = null, alarm = false, lastBeep = 0, audio = null, sampleStart = 0, samples = 0;
+  let viewWidth = 1, viewHeight = 1;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function status(text, tone = 'off') {
+    if ($('statusText').textContent !== text) $('statusText').textContent = text;
+    $('status').dataset.tone = tone;
+  }
+  function resize() {
+    const rect = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    viewWidth = Math.max(1, rect.width); viewHeight = Math.max(1, rect.height);
+    canvas.width = Math.round(viewWidth * dpr); canvas.height = Math.round(viewHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (state !== 'running') paint();
+  }
+  function setMode(next) {
+    mode = next;
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
+    $('viewLabel').textContent = {points:'PONTOS', skeleton:'ESQUELETO', both:'PONTOS + ESQUELETO'}[next];
+    if (state !== 'running') paint();
+  }
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  function stop(message = 'Aguardando câmera', tone = 'off') {
+    generation++; state = 'off'; cancelAnimationFrame(raf); raf = 0;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null;
+    if (landmarker) { landmarker.close(); landmarker = null; }
+    pose = previousPose = null; absentSince = null; alarm = false;
+    lastVideoTime = -1; lastFrameAt = lastInferAt = 0;
+    startButton.textContent = 'Ativar câmera';
+    $('placeholder').hidden = false;
+    $('placeholder').querySelector('strong').textContent = 'Câmera desativada';
+    $('placeholder').querySelector('p').textContent = 'Ative a câmera para iniciar.';
+    $('presence').textContent = $('pointsCount').textContent = $('rate').textContent = '—';
+    status(message, tone); paint();
+  }
+  async function refreshDevices() {
+    try {
+      const current = $('device').value;
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      $('device').replaceChildren(new Option('Padrão', ''));
+      devices.forEach((d, i) => $('device').add(new Option(d.label || 'Câmera ' + (i + 1), d.deviceId)));
+      if (Array.from($('device').options).some(o => o.value === current)) $('device').value = current;
+    } catch (_) { /* Alguns navegadores limitam a lista antes da permissão. */ }
+  }
+  async function start() {
+    if (state !== 'off') return;
+    const id = ++generation; state = 'loading';
+    startButton.textContent = 'Cancelar';
+    status('Solicitando câmera e carregando modelo…', 'warn');
+    $('placeholder').querySelector('strong').textContent = 'Carregando rastreamento';
+    $('placeholder').querySelector('p').textContent = 'Autorize a câmera quando solicitado.';
+    if ($('sound').checked) {
+      try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (_) {}
+    }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Use HTTPS ou localhost para acessar a câmera.');
+      const device = $('device').value, model = $('model').value;
+      const acquired = await navigator.mediaDevices.getUserMedia({audio:false, video:{
+        width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30},
+        ...(device ? {deviceId:{exact:device}} : {})
+      }});
+      if (id !== generation) { acquired.getTracks().forEach(t => t.stop()); return; }
+      stream = acquired; video.srcObject = stream;
+      stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => {
+        if (id === generation) stop('A câmera foi desconectada.', 'error');
+      }, {once:true}));
+      await video.play();
+      if (id !== generation) return;
+      await refreshDevices();
+      if (id !== generation) return;
+      const {FilesetResolver, PoseLandmarker} = await import(BASE + '/vision_bundle.mjs');
+      const fileset = await FilesetResolver.forVisionTasks(BASE + '/wasm');
+      if (id !== generation) return;
+      const instance = await PoseLandmarker.createFromOptions(fileset, {
+        baseOptions:{modelAssetPath:MODEL_BASE + 'pose_landmarker_' + model + '/float16/1/pose_landmarker_' + model + '.task', delegate:'CPU'},
+        runningMode:'VIDEO', numPoses:1, minPoseDetectionConfidence:.5,
+        minPosePresenceConfidence:.5, minTrackingConfidence:.5
+      });
+      if (id !== generation) { instance.close(); return; }
+      landmarker = instance; state = 'running';
+      $('placeholder').hidden = true;
+      lastFrameAt = sampleStart = performance.now(); samples = 0;
+      lastVideoTime = -1; lastInferAt = 0; absentSince = null;
+      status('Procurando uma pessoa…', 'warn');
+      raf = requestAnimationFrame(tick);
+    } catch (err) {
+      if (id === generation) {
+        const message = err.name === 'NotAllowedError' ? 'Permissão da câmera negada.' :
+          err.name === 'NotFoundError' ? 'Nenhuma câmera encontrada.' : (err.message || String(err));
+        stop('Falha: ' + message, 'error');
+      }
+    }
+  }
+  function beep() {
+    if (!$('sound').checked || !audio || audio.state !== 'running') return;
+    const osc = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+    osc.frequency.value = 740; gain.gain.setValueAtTime(.09, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + .22);
+    osc.connect(gain); gain.connect(audio.destination); osc.start(now); osc.stop(now + .23);
+  }
+  function updatePose(raw, now) {
+    if (!raw || raw.length !== 33) { pose = previousPose = null; }
+    else {
+      const old = previousPose;
+      pose = raw.map((p, i) => {
+        const q = old?.[i], visibility = p.visibility ?? 1;
+        const blend = q && visibility >= .55 && q.visibility >= .55 ? .62 : 1;
+        return {x:q ? q.x + (p.x-q.x)*blend : p.x, y:q ? q.y + (p.y-q.y)*blend : p.y, visibility};
+      });
+      previousPose = pose;
+    }
+    if (pose) {
+      absentSince = null; alarm = false;
+      const full = [0,11,12,23,24,27,28].every(i => visible(pose[i]));
+      status(full ? 'Pessoa detectada · corpo enquadrado' : 'Pessoa detectada · enquadramento parcial', full ? 'ok' : 'warn');
+      $('presence').textContent = 'Sim';
+    } else {
+      if (absentSince === null) absentSince = now;
+      const elapsed = (now - absentSince) / 1000;
+      const limit = clamp(Number($('delay').value) || 5, 1, 3600);
+      alarm = elapsed >= limit;
+      if (alarm) {
+        status('ALERTA · nenhuma pessoa detectada', 'error');
+        if (now - lastBeep >= 2000) { beep(); lastBeep = now; }
+      } else status('Verificando ausência · ' + Math.ceil(limit - elapsed) + ' s', 'warn');
+      $('presence').textContent = 'Não';
+    }
+    $('pointsCount').textContent = pose ? String(pose.filter(visible).length) + ' / 33' : '0 / 33';
+  }
+  function visible(p) {
+    return !!p && p.visibility >= .55 && Number.isFinite(p.x) && Number.isFinite(p.y) &&
+      p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+  }
+  function tick(now) {
+    if (state !== 'running') return;
+    try {
+      if (!stream?.getVideoTracks().some(t => t.readyState === 'live')) {
+        stop('Câmera indisponível.', 'error'); return;
+      }
+      if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime; lastFrameAt = now;
+        if (!document.hidden && now - lastInferAt >= 50) {
+          const result = landmarker.detectForVideo(video, now);
+          lastInferAt = now; samples++;
+          updatePose(result.landmarks?.[0], now);
+          if (now - sampleStart >= 1000) {
+            $('rate').textContent = (samples * 1000 / (now - sampleStart)).toFixed(1);
+            samples = 0; sampleStart = now;
+          }
+        }
+      } else if (now - lastFrameAt > 3500) {
+        pose = previousPose = null; absentSince = null; alarm = false;
+        $('presence').textContent = $('pointsCount').textContent = $('rate').textContent = '—';
+        status('Vídeo sem novos quadros · verifique a câmera', 'error');
+      }
+      paint();
+    } catch (err) { stop('Falha no rastreamento: ' + (err.message || err), 'error'); return; }
+    if (state === 'running') raf = requestAnimationFrame(tick);
+  }
+  function viewport() {
+    const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+    const scale = Math.min(viewWidth / vw, viewHeight / vh);
+    const w = vw * scale, h = vh * scale;
+    return {x:(viewWidth-w)/2,y:(viewHeight-h)/2,w,h};
+  }
+  function project(p, box) {
+    return {x:box.x + ($('mirror').checked ? 1-p.x : p.x)*box.w, y:box.y+p.y*box.h, visibility:p.visibility};
+  }
+  const mix = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+  const mid = (a,b) => mix(a,b,.5);
+  const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  function line(a,b,color,width,glow=0) {
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.shadowColor=color; ctx.shadowBlur=glow; ctx.stroke();
+  }
+  function joint(p,r,color) {
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=10; ctx.fill();
+    ctx.shadowBlur=0; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(1,r*.36),0,Math.PI*2);
+    ctx.fillStyle='#f1feff'; ctx.fill();
+  }
+  function bone(a,b) {
+    const len = dist(a,b); if (len < 3) return;
+    const nx = -(b.y-a.y)/len, ny = (b.x-a.x)/len;
+    const r = clamp(len*.095, 2.3, 9);
+    const at = (t, off) => {const p=mix(a,b,t); return {x:p.x+nx*off,y:p.y+ny*off};};
+    const p0=at(0,r*.65), p1=at(.22,r), p2=at(.78,r), p3=at(1,r*.65);
+    const p4=at(1,-r*.65), p5=at(.78,-r), p6=at(.22,-r), p7=at(0,-r*.65);
+    ctx.beginPath(); ctx.moveTo(p0.x,p0.y);
+    ctx.quadraticCurveTo(p1.x,p1.y,p2.x,p2.y); ctx.quadraticCurveTo(p3.x,p3.y,p4.x,p4.y);
+    ctx.quadraticCurveTo(p5.x,p5.y,p6.x,p6.y); ctx.quadraticCurveTo(p7.x,p7.y,p0.x,p0.y);
+    ctx.closePath(); ctx.fillStyle='#a7eeffb8'; ctx.strokeStyle=CYAN;
+    ctx.lineWidth=1.5; ctx.shadowColor=CYAN; ctx.shadowBlur=8; ctx.fill(); ctx.stroke(); ctx.shadowBlur=0;
+  }
+  function skull(p, ok) {
+    if (!ok(2) || !ok(5)) return;
+    const a=p[2].x < p[5].x ? p[2] : p[5], b=a===p[2] ? p[5] : p[2];
+    const eye=mid(a,b), d=dist(a,b); if(d < 2) return;
+    const angle=Math.atan2(b.y-a.y,b.x-a.x);
+    ctx.save(); ctx.translate(eye.x,eye.y); ctx.rotate(angle);
+    ctx.strokeStyle=CYAN; ctx.fillStyle='#57dfff27'; ctx.lineWidth=1.8; ctx.shadowColor=CYAN; ctx.shadowBlur=8;
+    ctx.beginPath(); ctx.ellipse(0,d*.12,d*1.25,d*1.55,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur=0; ctx.lineWidth=1.2;
+    for (const x of [-d*.5,d*.5]) {ctx.beginPath();ctx.ellipse(x,0,d*.34,d*.23,0,0,Math.PI*2);ctx.stroke();}
+    ctx.beginPath();ctx.moveTo(-d*.19,d*.55);ctx.lineTo(0,d*.31);ctx.lineTo(d*.19,d*.55);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-d*.55,d*.86);ctx.quadraticCurveTo(0,d*1.25,d*.55,d*.86);ctx.stroke();
+    ctx.restore();
+    if (ok(11) && ok(12)) {
+      const shoulder=mid(p[11],p[12]), base={x:eye.x-Math.sin(angle)*d*1.55,y:eye.y+Math.cos(angle)*d*1.55};
+      bone(base,shoulder);
+    }
+  }
+  function torso(p, ok) {
+    if (!(ok(11)&&ok(12)&&ok(23)&&ok(24))) return;
+    const left=p[11].x < p[12].x ? p[11] : p[12], right=left===p[11] ? p[12] : p[11];
+    const s=mid(left,right), hip=mid(p[23],p[24]), w=dist(left,right);
+    if (w < 8) return;
+    const ux={x:(right.x-left.x)/w,y:(right.y-left.y)/w};
+    let uy={x:-ux.y,y:ux.x};
+    if ((hip.x-s.x)*uy.x+(hip.y-s.y)*uy.y < 0) uy={x:-uy.x,y:-uy.y};
+    const h=(hip.x-s.x)*uy.x+(hip.y-s.y)*uy.y;
+    if (h < 8) return;
+    bone(left,right); bone(p[23],p[24]); bone(s,hip);
+    ctx.save();ctx.transform(ux.x,ux.y,uy.x,uy.y,s.x,s.y);
+    ctx.strokeStyle=CYAN;ctx.lineWidth=1.6;ctx.shadowColor=CYAN;ctx.shadowBlur=6;
+    for (let i=0;i<5;i++) {
+      const y=h*(.12+i*.105), spread=w*(.36-i*.027);
+      for (const side of [-1,1]) {
+        ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(side*spread*.48,y-h*.04,side*spread,y,side*spread,y+h*.065);
+        ctx.quadraticCurveTo(side*spread*.7,y+h*.11,side*spread*.16,y+h*.09);ctx.stroke();
+      }
+    }
+    ctx.restore();ctx.shadowBlur=0;
+    for (let i=1;i<7;i++) joint(mix(s,hip,i/7),clamp(w*.022,2,5),GOLD);
+  }
+  function drawSkeleton(p, ok) {
+    torso(p,ok); skull(p,ok);
+    for (const [a,b] of LIMBS) if(ok(a)&&ok(b)) bone(p[a],p[b]);
+    for (const [a,b] of DETAIL) if(ok(a)&&ok(b)) line(p[a],p[b],CYAN,1.5,4);
+    for (const i of [11,12,13,14,15,16,23,24,25,26,27,28]) if(ok(i)) joint(p[i],4,GOLD);
+  }
+  function drawPoints(p, ok) {
+    for (let i=0;i<p.length;i++) if(ok(i)) {
+      const color = i < 11 ? GOLD : i % 2 ? CYAN : '#bf80ff';
+      joint(p[i], i===11||i===12||i===23||i===24 ? 5.5 : 3.8, color);
+      if ($('labels').checked) {
+        ctx.shadowBlur=0;ctx.font='11px system-ui';ctx.fillStyle='#effaff';
+        ctx.fillText(NAMES[i],p[i].x+7,p[i].y-6);
+      }
+    }
+  }
+  function paint() {
+    ctx.clearRect(0,0,viewWidth,viewHeight);
+    ctx.fillStyle='#080f20';ctx.fillRect(0,0,viewWidth,viewHeight);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    const box=viewport();
+    if (video.readyState>=2 && stream && $('background').checked) {
+      ctx.save();
+      if ($('mirror').checked) {ctx.translate(box.x*2+box.w,0);ctx.scale(-1,1);}
+      ctx.drawImage(video,box.x,box.y,box.w,box.h);
+      ctx.restore();
+      ctx.fillStyle='#08132626';ctx.fillRect(box.x,box.y,box.w,box.h);
+    } else {
+      ctx.strokeStyle='#20324b66';ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<viewWidth;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,viewHeight);}
+      for(let y=0;y<viewHeight;y+=32){ctx.moveTo(0,y);ctx.lineTo(viewWidth,y);}
+      ctx.stroke();
+    }
+    if (pose) {
+      const p=pose.map(q=>project(q,box)), ok=i=>visible(pose[i]);
+      if (mode!=='points') drawSkeleton(p,ok);
+      if (mode!=='skeleton') drawPoints(p,ok);
+      ctx.shadowBlur=0;
+    }
+  }
+  startButton.addEventListener('click', () => state === 'off' ? start() : stop());
+  for (const id of ['device','model']) $(id).addEventListener('change', () => {
+    if (state !== 'off') { stop(); start(); }
+  });
+  for (const id of ['mirror','background','labels']) $(id).addEventListener('change', paint);
+  $('sound').addEventListener('change', async () => {
+    if ($('sound').checked) {
+      try {audio ||= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume();} catch (_) {}
+    }
+  });
+  $('fullscreen').addEventListener('click', async () => {
+    try {if (document.fullscreenElement) await document.exitFullscreen(); else await stage.requestFullscreen();}
+    catch (_) {status('Tela cheia indisponível neste navegador.', 'warn');}
+  });
+  document.addEventListener('visibilitychange', () => {
+    absentSince=null; alarm=false; pose=previousPose=null;
+    if (!document.hidden && state==='running') {
+      lastFrameAt=sampleStart=performance.now(); samples=0; lastVideoTime=-1; lastInferAt=0;
+      status('Retomando rastreamento…','warn');
+    }
+  });
+  window.addEventListener('pagehide', () => stop());
+  new ResizeObserver(resize).observe(canvas);
+  resize(); refreshDevices();
+  </script>
+</body>
+</html>
